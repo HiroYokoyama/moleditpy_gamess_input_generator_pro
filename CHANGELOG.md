@@ -8,6 +8,10 @@ Bugs that produced wrong results without any visible error are marked
 of them looked plausible on screen, so input files written with an affected
 version are worth checking.
 
+## 1.0.1 — 2026-12-14
+
+- Added `CITATION.cff` naming Hiromichi Yokoyama as the sole author, so the Zenodo record for this release carries correct creator metadata. Metadata only; no functional changes.
+
 ## 1.0.0 — 2026-11-14
 
 - Version 1.0.0: the first release carried as stable rather than as a pre-release. No change to the generated input or to the window.

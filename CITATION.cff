@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "GAMESS Input Generator Pro"
+authors:
+  - family-names: "Yokoyama"
+    given-names: "Hiromichi"
+version: "1.0.1"
+date-released: "2026-12-14"
+license: "LGPL-3.0-or-later"
+repository-code: "https://github.com/HiroYokoyama/moleditpy_gamess_input_generator_pro"
