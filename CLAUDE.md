@@ -16,6 +16,11 @@ It is at 1.0.1.
 - `constants.py`: the builder's choices. A choice in a long list needs a sweep job.
 - `keyword_builder.py`: `GamessGroupBuilderDialog`, generated from `BUILDER_TABS`.
 - `main_dialog.py`: `GamessSetupDialogPro`.
+- `highlighter.py`: `GamessSyntaxHighlighter` for the keyword and preview editors.
+- `wheel_guard.py`: lets the mouse wheel scroll a form instead of changing the
+  spin box or combo box under the pointer, until that field has focus.
+- `cluster_link.py`: optional hand-off to the Job Manager plugin, found through
+  the host's plugin list rather than imported; without it the button is not shown.
 - `__init__.py`: the plugin contract. It imports no Qt at module level.
 
 ## Features follow the program
