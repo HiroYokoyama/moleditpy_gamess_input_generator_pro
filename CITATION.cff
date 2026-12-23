@@ -5,7 +5,7 @@ title: "GAMESS Input Generator Pro"
 authors:
   - family-names: "Yokoyama"
     given-names: "Hiromichi"
-version: "1.0.2"
+version: "1.0.3"
 date-released: "2026-12-23"
 license: "LGPL-3.0-or-later"
 repository-code: "https://github.com/HiroYokoyama/moleditpy_gamess_input_generator_pro"

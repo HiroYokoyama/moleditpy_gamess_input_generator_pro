@@ -8,6 +8,13 @@ Bugs that produced wrong results without any visible error are marked
 of them looked plausible on screen, so input files written with an affected
 version are worth checking.
 
+## 1.0.3 — 2026-12-23
+
+- **Wrong results, 1.0.2 and earlier: another basis set in the builder kept `NGAUSS=6 NDFUNC=1` of the default 6-31G(d).** `STO` gave STO-6G and `N21` gave 6-21G instead of STO-3G and 3-21G, and cc-pVDZ or PCseg-1 carried an extra `NDFUNC=1`. The other basis controls now follow the set, and you can still change them. Look at the `$BASIS` group of inputs where you changed only the set, and repeat the jobs with the wrong one.
+- **Wrong results, 1.0.2 and earlier: Apply in the builder removed options of a loaded input that you had not touched**, such as `NPRINT=-5`, `VIBANL=.FALSE.` and your own `$ELPOT` and `$PDC` groups. Only the controls you change are written now. Compare such inputs with the file you loaded.
+- An input with an empty title card draws its structure again.
+- Loading an input asks before it replaces the molecule of a project with unsaved changes, and Undo brings the earlier molecule back.
+
 ## 1.0.2 — 2026-12-23
 
 - **Wrong results, 0.1.0 to 1.0.1: a molecule edited, optimized or replaced while the window was open was saved as it had been before.** The window read the molecule only when one of its own controls changed, so Save, Ctrl+S and Submit to Cluster could write the old coordinates, atoms and charge. They now read the molecule first, and the preview follows when you come back to the window or choose **GAMESS Input...** again. Redo any input that was saved or submitted after such an edit; compare its `$DATA` with the molecule. Text that you edited by hand or loaded from a file is still kept as it is.
