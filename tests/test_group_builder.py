@@ -250,6 +250,27 @@ class TestCheckInput(unittest.TestCase):
             self.assertIn("at most one", self._notes(text), text)
         self.assertNotIn("at most one", self._notes(" $CONTRL MPLEVL=2 $END"))
 
+    def test_references_the_manual_does_not_give(self):
+        for text in (
+            "SCFTYP=ROHF TDDFT=EXCITE",
+            "SCFTYP=UHF CCTYP=CCSD",
+            "SCFTYP=UHF CCTYP=CR-CCL",
+            "SCFTYP=ROHF CCTYP=CCSD(T)",
+            "SCFTYP=ROHF CCTYP=CR-CC",
+        ):
+            notes = self._notes(f" $CONTRL {text} $END", 2, memddi=10)
+            self.assertIn("GAMESS manual gives", notes, text)
+        for text in (
+            "SCFTYP=UHF TDDFT=EXCITE",
+            "TDDFT=EXCITE",
+            "SCFTYP=ROHF CCTYP=CCSD",
+            "SCFTYP=ROHF CCTYP=CR-CCL",
+            "CCTYP=CCSD(T)",
+            "SCFTYP=ROHF",
+        ):
+            notes = self._notes(f" $CONTRL {text} $END", 2, memddi=10)
+            self.assertNotIn("GAMESS manual", notes, text)
+
     def test_nmr(self):
         self.assertIn("no DFT", self._notes(" $CONTRL RUNTYP=NMR DFTTYP=B3LYP $END"))
         self.assertIn("one core", self._notes(" $CONTRL RUNTYP=NMR $END"))
