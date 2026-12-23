@@ -4,7 +4,7 @@ import os
 from .constants import DEFAULT_GROUPS, DEFAULT_TITLE
 
 PLUGIN_NAME = "GAMESS Input Generator Pro"
-PLUGIN_VERSION = "1.0.1"
+PLUGIN_VERSION = "1.0.2"
 PLUGIN_AUTHOR = "HiroYokoyama"
 PLUGIN_LICENSE = "LGPL-3.0-or-later"
 PLUGIN_DESCRIPTION = (
@@ -82,6 +82,9 @@ def run(mw, input_file=None):
             loaded = True
             if input_file:
                 loaded = dlg.load_input_file(input_file)
+            else:
+                # The window may be active already, so raising it is no event.
+                dlg.follow_molecule()
             dlg.raise_()
             dlg.activateWindow()
             return loaded

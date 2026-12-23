@@ -4,7 +4,7 @@ import math
 import os
 import re
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QFont, QKeySequence, QPalette, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -56,6 +56,9 @@ _ZM_LINEAR_TOL_DEG = 8.0
 COORD_CARTESIAN = "Cartesian (XYZ)"
 COORD_ZMATRIX = "Z-Matrix"
 COORD_ZMATRIX_VARIABLES = "Z-Matrix (variables)"
+
+# Options that count the atoms or coordinates of $DATA.
+_ATOM_NUMBER_OPTIONS = ("IFREEZ", "IZMAT", "IFZMAT")
 
 _AUTO_SUFFIX = {
     "OPTIMIZE": "-opt",
@@ -397,9 +400,14 @@ class GamessSetupDialogPro(QDialog, InputLoadingMixin):
 
     def submit_to_cluster(self):
         """Hand the saved input to Job Manager. Saves first when needed."""
+        self.follow_molecule()
         if self.current_inp_file is None or self._is_modified():
             self.save_file()
-        if not self.current_inp_file or not os.path.isfile(self.current_inp_file):
+        if (
+            not self.current_inp_file
+            or not os.path.isfile(self.current_inp_file)
+            or self._is_modified()  # an earlier file, not what the window shows
+        ):
             return  # the user cancelled the save dialog
         name = os.path.splitext(os.path.basename(self.current_inp_file))[0]
         if not cluster_link.submit_to_cluster(
@@ -557,6 +565,66 @@ class GamessSetupDialogPro(QDialog, InputLoadingMixin):
     # Preview / generation
     # ------------------------------------------------------------------
 
+    def _molecule_state(self):
+        """What the input takes from the host's molecule, to notice an edit."""
+        mol = self._resolve_live_mol()
+        if not mol:
+            return None
+        try:
+            points = None
+            if mol.GetNumConformers():
+                conf = mol.GetConformer()
+                positions = [conf.GetAtomPosition(i) for i in range(mol.GetNumAtoms())]
+                points = [(p.x, p.y, p.z) for p in positions]
+            return points, _charge_signature(mol)
+        except Exception as _e:
+            logging.warning("Could not read the molecule's state: %s", _e)
+            return None
+
+    def follow_molecule(self):
+        """Rebuild when the molecule was edited: nothing tells the dialog.
+
+        Text that was edited by hand or loaded stays as it is.
+        """
+        if (
+            not getattr(self, "ui_ready", False)
+            or getattr(self, "_text_override", False)
+            or getattr(self, "_project_detached", False)
+        ):
+            return
+        state = self._molecule_state()
+        if state is not None and state != getattr(self, "_built_state", None):
+            self.update_preview()
+
+    def event(self, event):
+        """Coming back from the main window: show the molecule as it is now."""
+        handled = super().event(event)
+        if event.type() == QEvent.Type.WindowActivate and self.isVisible():
+            self.follow_molecule()
+        return handled
+
+    def _other_molecule_notes(self, groups):
+        """A note when typed groups were written for a molecule with other atoms."""
+        if not self.mol:
+            return []
+        typed = [self.tail_edit.toPlainText().strip()]
+        typed += [
+            (name, key, value)
+            for name, options in groups
+            for key, value in options
+            if key.split("(")[0] in _ATOM_NUMBER_OPTIONS
+        ]
+        atoms = [_atom_card(atom) for atom in self.mol.GetAtoms()]
+        if typed != getattr(self, "_typed_groups", None):
+            self._typed_groups = typed
+            self._typed_groups_atoms = atoms
+        if not any(typed) or atoms == self._typed_groups_atoms:
+            return []
+        return [
+            "The atoms changed after the Extra Groups or atom numbers were "
+            "written. Check that they still fit this molecule."
+        ]
+
     def _refresh_charge_mult_if_molecule_changed(self):
         """Recompute charge and mult when the live molecule is not what they described."""
         if not self._resolve_live_mol():
@@ -626,12 +694,14 @@ class GamessSetupDialogPro(QDialog, InputLoadingMixin):
     def generate_input_content(self):
         """The complete input text, or an ! line saying why there can be none."""
         self._generation_error = None
+        self._built_state = self._molecule_state()
         notes = []
         try:
             groups = parse_groups(self.keywords_edit.toPlainText())
             cards, coord, notice = self._coordinate_cards(groups)
             if notice:
                 notes.append(notice)
+            notes += self._other_molecule_notes(groups)
             content = build_input(
                 self.comment_edit.text(),
                 self.keywords_edit.toPlainText(),
@@ -699,11 +769,18 @@ class GamessSetupDialogPro(QDialog, InputLoadingMixin):
     # Save
     # ------------------------------------------------------------------
 
+    def _refuse_failed_input(self):
+        """True, with the reason shown, when the preview is an error and no input."""
+        if not self._generation_error or getattr(self, "_text_override", False):
+            return False
+        QMessageBox.critical(
+            self, "Error", f"Cannot generate the input:\n{self._generation_error}"
+        )
+        return True
+
     def save_file(self):
-        if self._generation_error and not getattr(self, "_text_override", False):
-            QMessageBox.critical(
-                self, "Error", f"Cannot generate the input:\n{self._generation_error}"
-            )
+        self.follow_molecule()
+        if self._refuse_failed_input():
             return
 
         default_dir = os.getcwd()
@@ -970,6 +1047,9 @@ class GamessSetupDialogPro(QDialog, InputLoadingMixin):
 
     def _save_current_file(self):
         if not self.current_inp_file:
+            return
+        self.follow_molecule()
+        if self._refuse_failed_input():
             return
         try:
             content = self.preview_text.toPlainText()

@@ -8,6 +8,12 @@ Bugs that produced wrong results without any visible error are marked
 of them looked plausible on screen, so input files written with an affected
 version are worth checking.
 
+## 1.0.2 — 2026-12-23
+
+- **Wrong results, 0.1.0 to 1.0.1: a molecule edited, optimized or replaced while the window was open was saved as it had been before.** The window read the molecule only when one of its own controls changed, so Save, Ctrl+S and Submit to Cluster could write the old coordinates, atoms and charge. They now read the molecule first, and the preview follows when you come back to the window or choose **GAMESS Input...** again. Redo any input that was saved or submitted after such an edit; compare its `$DATA` with the molecule. Text that you edited by hand or loaded from a file is still kept as it is.
+- When the atoms changed after `$HESS`, `$VEC` or other Extra Groups, or options with atom numbers, were written, the window asks you to check them.
+- Ctrl+S no longer writes an error message over the saved input when no input can be generated, and Submit to Cluster no longer sends the earlier file when you cancel the save dialog.
+
 ## 1.0.1 — 2026-12-14
 
 - Added `CITATION.cff` naming Hiromichi Yokoyama as the sole author, so the Zenodo record for this release carries correct creator metadata. Metadata only; no functional changes.
