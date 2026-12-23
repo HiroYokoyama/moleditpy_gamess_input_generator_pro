@@ -4,7 +4,7 @@ import os
 from .constants import DEFAULT_GROUPS, DEFAULT_TITLE
 
 PLUGIN_NAME = "GAMESS Input Generator Pro"
-PLUGIN_VERSION = "1.0.2"
+PLUGIN_VERSION = "1.0.3"
 PLUGIN_AUTHOR = "HiroYokoyama"
 PLUGIN_LICENSE = "LGPL-3.0-or-later"
 PLUGIN_DESCRIPTION = (
@@ -106,8 +106,15 @@ def run(mw, input_file=None):
             _context.enter_3d_viewer_mode()
             _context.set_3d_features_enabled(True)
             _context.reset_3d_camera()
+            _context.push_undo_checkpoint()
             _context.mark_project_modified()
 
+    def _project_unsaved():
+        state = getattr(mw, "state_manager", None)
+        return bool(getattr(state, "has_unsaved_changes", False))
+
+    # Opening the window marks the project as changed, so look before that.
+    project_saved = not _project_unsaved()
     dlg = GamessSetupDialogPro(
         parent=mw,
         mol=mol,
@@ -116,12 +123,13 @@ def run(mw, input_file=None):
         mark_modified=_mark_modified,
         get_molecule=_get_molecule,
         display_molecule=_display_molecule,
+        project_unsaved=_project_unsaved,
     )
     if _context is not None:
         _context.register_window("dialog", dlg)
     dlg.show()
     if input_file:
-        return dlg.load_input_file(input_file)
+        return dlg.load_input_file(input_file, project_saved=project_saved)
     return True
 
 

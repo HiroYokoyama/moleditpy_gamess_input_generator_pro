@@ -146,6 +146,12 @@ H 1.0 0 0 1
         self.assertEqual(settings["coord_format"], "Z-Matrix (variables)")
         self.assertEqual(len(rows), 3)
 
+    def test_empty_title_card_is_the_title(self):
+        settings, rows, notes = parse_input(
+            " $CONTRL SCFTYP=RHF $END\n $DATA\n\nC1\nO 8.0 0 0 0\nH 1.0 0 0 1\n $END\n"
+        )
+        self.assertEqual((settings["title"], len(rows), notes), ("", 2, []))
+
     def test_bad_number_is_a_note(self):
         notes = parse_input(" $CONTRL ICHARG=X $END\n $DATA\nt\nC1\n $END\n")[2]
         self.assertTrue(any("ICHARG" in note for note in notes))
