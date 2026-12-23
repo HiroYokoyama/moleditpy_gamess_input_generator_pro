@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 try:
+    from PySide6.QtCore import QEvent
     from PySide6.QtWidgets import (
         QApplication,
         QCheckBox,
@@ -579,6 +580,153 @@ class TestSubmit(DialogCase):
         QMessageBox.warning.assert_called_once()
 
 
+class TestMoleculeEditedWhileOpen(DialogCase):
+    """The window is not modal: the host's molecule changes behind it."""
+
+    def setUp(self):
+        super().setUp()
+        self.host_mol = _mol("O")
+
+    def open(self, **kwargs):
+        dlg = M.GamessSetupDialogPro(
+            kwargs.pop("parent", None),
+            mol=self.host_mol,
+            persistent_settings={},
+            get_molecule=lambda: self.host_mol,
+            **kwargs,
+        )
+        self.addCleanup(dlg.deleteLater)
+        return dlg
+
+    def move_atom(self):
+        mol = Chem.Mol(self.host_mol)
+        mol.GetConformer().SetAtomPosition(0, (0.0, 0.0, 4.321))
+        self.host_mol = mol
+
+    def saved(self):
+        with open(os.path.join(self.tmp, "job.inp"), encoding="utf-8") as handle:
+            return handle.read()
+
+    @staticmethod
+    def activate(dlg):
+        APP.sendEvent(dlg, QEvent(QEvent.Type.WindowActivate))
+
+    def test_save_writes_the_moved_atom(self):
+        dlg = self.open()
+        self.move_atom()
+        dlg.save_file()
+        self.assertIn("4.321", self.saved())
+        self.assertEqual(self.saved(), self.text(dlg))
+
+    def test_save_writes_the_new_molecule_and_its_charge(self):
+        dlg = self.open()
+        self.host_mol = _mol("CC(=O)[O-]")
+        dlg.save_file()
+        settings, rows, _ = parse_input(self.saved())
+        self.assertEqual((settings["charge"], len(rows)), (-1, 7))
+
+    def test_ctrl_s_writes_the_moved_atom(self):
+        dlg = self.open()
+        dlg.save_file()
+        self.move_atom()
+        dlg._on_ctrl_s()
+        self.assertIn("4.321", self.saved())
+        self.assertFalse(dlg._is_modified())
+
+    def test_submit_saves_the_moved_atom_first(self):
+        manager = FakeJobManager()
+        dlg = self.open(parent=TestSubmit.host(self, manager))
+        dlg.save_file()
+        self.move_atom()
+        dlg.submit_to_cluster()
+        self.assertIn("4.321", self.saved())
+        self.assertEqual(len(manager.calls), 1)
+
+    def test_cancelled_save_submits_nothing(self):
+        manager = FakeJobManager()
+        dlg = self.open(parent=TestSubmit.host(self, manager))
+        dlg.save_file()
+        self.move_atom()
+        QFileDialog.getSaveFileName.return_value = ("", "")
+        dlg.submit_to_cluster()
+        self.assertEqual(manager.calls, [])
+
+    def test_coming_back_to_the_window_shows_the_molecule(self):
+        dlg = self.open()
+        dlg.show()
+        self.move_atom()
+        self.activate(dlg)
+        self.assertIn("4.321", self.text(dlg))
+
+    def test_coming_back_without_an_edit_changes_nothing(self):
+        marked = mock.Mock()
+        dlg = self.open(mark_modified=marked)
+        dlg.show()
+        dlg.charge_spin.setValue(2)
+        before = self.text(dlg)
+        marked.reset_mock()
+        self.activate(dlg)
+        self.assertEqual(self.text(dlg), before)
+        marked.assert_not_called()
+
+    def test_moving_atoms_keeps_the_typed_charge(self):
+        dlg = self.open()
+        dlg.charge_spin.setValue(2)
+        self.move_atom()
+        dlg.save_file()
+        self.assertEqual(parse_input(self.saved())[0]["charge"], 2)
+
+    def test_text_edited_by_hand_is_kept(self):
+        dlg = self.open()
+        text = self.text(dlg) + "! mine\n"
+        dlg.preview_text.setPlainText(text)
+        dlg.show()
+        self.move_atom()
+        self.activate(dlg)
+        dlg.save_file()
+        self.assertEqual(self.saved(), text)
+
+    def test_detached_input_ignores_the_next_project(self):
+        dlg = self.open()
+        before = self.text(dlg)
+        dlg.detach_project()
+        self.move_atom()
+        dlg.save_file()
+        self.assertEqual(self.saved(), before)
+
+    def test_ctrl_s_does_not_overwrite_the_file_with_an_error(self):
+        dlg = self.open()
+        dlg.save_file()
+        before = self.saved()
+        flat = Chem.Mol(self.host_mol)
+        flat.RemoveAllConformers()
+        self.host_mol = flat
+        dlg._on_ctrl_s()
+        self.assertEqual(self.saved(), before)
+        QMessageBox.critical.assert_called_once()
+
+    def test_groups_written_for_other_atoms_are_pointed_out(self):
+        dlg = self.open()
+        dlg.tail_edit.setPlainText(" $VEC\n $END\n")
+        self.move_atom()
+        dlg.follow_molecule()
+        self.assertNotIn("atoms changed", dlg.coord_notice.text())
+        self.host_mol = _mol("CO")
+        dlg.follow_molecule()
+        self.assertIn("atoms changed", dlg.coord_notice.text())
+        dlg.tail_edit.setPlainText("")
+        self.assertNotIn("atoms changed", dlg.coord_notice.text())
+
+    def test_atom_numbers_in_the_options_are_pointed_out(self):
+        dlg = self.open()
+        dlg.keywords_edit.setPlainText(
+            " $CONTRL RUNTYP=OPTIMIZE $END\n $STATPT IFREEZ(1)=1,2,3 $END\n"
+        )
+        self.host_mol = _mol("CO")
+        dlg.follow_molecule()
+        self.assertIn("atoms changed", dlg.coord_notice.text())
+
+
 class TestEveryButton(DialogCase):
     def press_all(self, window):
         for button in window.findChildren(QPushButton):
@@ -655,6 +803,15 @@ class TestPluginEntry(DialogCase):
         context.add_export_action.call_args[0][1]()
         QMessageBox.warning.assert_called_once()
         self.assertEqual(windows, {})
+
+    def test_choosing_the_menu_item_again_shows_the_edited_molecule(self):
+        _, context, windows = self.context(_mol("O"))
+        show = context.add_export_action.call_args[0][1]
+        show()
+        context.current_molecule = _mol("CO")
+        show()
+        rows = parse_input(self.text(windows["dialog"]))[1]
+        self.assertEqual(len(rows), 6)
 
     def test_import_menu_is_registered(self):
         _, context, _ = self.context(_mol("O"))
