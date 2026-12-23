@@ -170,7 +170,7 @@ def _atom_row(parts, length):
 
 def _data_cards(body):
     """The $DATA body from its title card on; the rest of the $DATA card is ignored."""
-    return "\n".join(body.split("\n")[1:]).strip("\n")
+    return "\n".join(body.split("\n")[1:]).rstrip("\n")
 
 
 def _structure_rows(body, groups, notes):
@@ -422,7 +422,7 @@ class InputLoadingMixin:
             return
         self.restore_input_text(text, parsed)
 
-    def load_input_file(self, path=None):
+    def load_input_file(self, path=None, project_saved=False):
         from PySide6.QtWidgets import QFileDialog, QMessageBox
 
         if not isinstance(path, str) or not path:
@@ -439,11 +439,26 @@ class InputLoadingMixin:
             return False
         if not self._confirm_discard():
             return False
-        if self.current_inp_file is None and getattr(self, "_text_override", False):
+        question = ""
+        if (
+            parsed[1]
+            and self.mol is not None
+            and self.display_molecule is not None
+            and not project_saved
+            and self.project_unsaved is not None
+            and self.project_unsaved()
+        ):
+            question = (
+                "The project has unsaved changes. Replace its molecule with the "
+                "one in this file?"
+            )
+        elif self.current_inp_file is None and getattr(self, "_text_override", False):
+            question = "Replace the current input text with this file?"
+        if question:
             reply = QMessageBox.question(
                 self,
-                "Replace Input Text",
-                "Replace the current input text with this file?",
+                "Load Input File",
+                question,
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )

@@ -133,6 +133,7 @@ class GamessSetupDialogPro(QDialog, InputLoadingMixin):
         mark_modified=None,
         get_molecule=None,
         display_molecule=None,
+        project_unsaved=None,
     ):
         super().__init__(parent)
         self.setWindowTitle(f"{PLUGIN_NAME} v{PLUGIN_VERSION}")
@@ -145,6 +146,7 @@ class GamessSetupDialogPro(QDialog, InputLoadingMixin):
         self.mark_modified = mark_modified
         self.get_molecule = get_molecule
         self.display_molecule = display_molecule
+        self.project_unsaved = project_unsaved
         saved_text = (persistent_settings or {}).get("input_text")
         saved_charge_mult = (persistent_settings or {}).get("generated_charge_mult")
         self._text_override = False

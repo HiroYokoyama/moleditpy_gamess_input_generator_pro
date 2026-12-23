@@ -364,6 +364,58 @@ class TestBuilder(DialogCase):
         builder.load_groups(text)
         self.assertTrue(builder.esp_check.isChecked())
 
+    def loaded(self, text):
+        dlg = self.dialog()
+        self.set_groups(dlg, text)
+        return self.builder(dlg)
+
+    def test_apply_without_a_change_keeps_every_option(self):
+        text = (
+            " $CONTRL RUNTYP=SADPOINT NPRINT=-5 $END\n $FORCE VIBANL=.FALSE. $END\n"
+            " $SCF DIRSCF=.T. $END\n $ELPOT IEPOT=1 WHERE=CUBE OUTPUT=PUNCH $END\n"
+            " $PDC PTSEL=GEODESIC CONSTR=NONE $END\n"
+        )
+        self.assertEqual(self.loaded(text).get_groups(), text)
+
+    def test_only_the_changed_control_is_written(self):
+        builder = self.loaded(
+            " $CONTRL NPRINT=-5 $END\n $FORCE VIBANL=.FALSE. $END\n"
+            " $PDC PTSEL=GEODESIC $END\n"
+        )
+        builder.widgets[("CONTRL", "RUNTYP")][0].setCurrentText("HESSIAN")
+        self.assertEqual(
+            builder.get_groups(),
+            " $CONTRL NPRINT=-5 RUNTYP=HESSIAN $END\n $FORCE VIBANL=.FALSE. $END\n"
+            " $PDC PTSEL=GEODESIC $END\n",
+        )
+        builder.widgets[("CONTRL", "NPRINT")][0].setChecked(True)
+        builder.esp_check.setChecked(True)
+        self.assertIn("NPRINT=7", builder.get_groups())
+        self.assertIn("PTSEL=CHELPG", builder.get_groups())
+
+    def test_another_basis_set_takes_its_own_options(self):
+        for name, options in (
+            ("STO", "GBASIS=STO NGAUSS=3"),
+            ("N21", "GBASIS=N21 NGAUSS=3"),
+            ("N311", "GBASIS=N311 NGAUSS=6 NDFUNC=1"),
+            ("TZV", "GBASIS=TZV NDFUNC=1"),
+            ("CCD", "GBASIS=CCD"),
+            ("PCseg-1", "GBASIS=PCseg-1"),
+            ("N31", "GBASIS=N31 NGAUSS=6 NDFUNC=1"),
+        ):
+            with self.subTest(basis=name):
+                builder = self.builder(self.dialog())
+                builder.widgets[("BASIS", "GBASIS")][0].setCurrentText("MINI")
+                builder.widgets[("BASIS", "GBASIS")][0].setCurrentText(name)
+                self.assertIn(f"$BASIS {options} $END", builder.get_groups())
+
+    def test_basis_options_picked_in_the_same_edit_stay(self):
+        builder = self.builder(self.dialog())
+        builder.widgets[("BASIS", "NDFUNC")][0].setCurrentText("2")
+        builder.widgets[("BASIS", "GBASIS")][0].setCurrentText("STO")
+        builder.widgets[("BASIS", "NGAUSS")][0].setCurrentText("6")
+        self.assertIn("GBASIS=STO NGAUSS=6 NDFUNC=2", builder.get_groups())
+
     def test_cancel_changes_nothing(self):
         dlg = self.dialog()
         before = dlg.keywords_edit.toPlainText()
@@ -797,6 +849,37 @@ class TestPluginEntry(DialogCase):
         with mock.patch("PySide6.QtCore.QTimer.singleShot") as later:
             self.assertTrue(handle_drop(os.path.join(INPUTS, "rhf_energy.inp")))
         later.assert_called_once()
+
+    def test_loading_asks_before_it_replaces_unsaved_work(self):
+        from types import SimpleNamespace
+
+        from PySide6.QtWidgets import QWidget
+
+        for unsaved, answer, asked, replaced in (
+            (False, "No", False, True),
+            (True, "No", True, False),
+            (True, "Yes", True, True),
+        ):
+            with self.subTest(unsaved=unsaved, answer=answer):
+                before = _mol("CO")
+                P, context, windows = self.context(before)
+                window = QWidget()
+                self.addCleanup(window.deleteLater)
+                window.state_manager = SimpleNamespace(has_unsaved_changes=unsaved)
+                context.get_main_window.return_value = window
+                context.mark_project_modified.side_effect = lambda w=window: setattr(
+                    w.state_manager, "has_unsaved_changes", True
+                )
+                QMessageBox.question.reset_mock()
+                QMessageBox.question.return_value = getattr(
+                    QMessageBox.StandardButton, answer
+                )
+                path = os.path.join(INPUTS, "rhf_energy.inp")
+                self.assertEqual(P.run(window, input_file=path), replaced)
+                self.assertEqual(QMessageBox.question.called, asked)
+                self.assertEqual(context.current_molecule is before, not replaced)
+                self.assertEqual(context.push_undo_checkpoint.called, replaced)
+                windows["dialog"].close()
 
     def test_no_molecule_warns(self):
         _, context, windows = self.context(None)
