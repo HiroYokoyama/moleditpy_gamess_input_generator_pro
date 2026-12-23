@@ -8,6 +8,10 @@ Bugs that produced wrong results without any visible error are marked
 of them looked plausible on screen, so input files written with an affected
 version are worth checking.
 
+## 1.0.4 — 2026-12-24
+
+- A note appears for combinations that the GAMESS manual does not give: `TDDFT=EXCITE` with ROHF, coupled cluster with UHF, and ROHF coupled cluster other than CCSD and CR-CCL. A radical starts with `SCFTYP=ROHF`, so these were easy to pick. Saving stays possible.
+
 ## 1.0.3 — 2026-12-23
 
 - **Wrong results, 1.0.2 and earlier: another basis set in the builder kept `NGAUSS=6 NDFUNC=1` of the default 6-31G(d).** `STO` gave STO-6G and `N21` gave 6-21G instead of STO-3G and 3-21G, and cc-pVDZ or PCseg-1 carried an extra `NDFUNC=1`. The other basis controls now follow the set, and you can still change them. Look at the `$BASIS` group of inputs where you changed only the set, and repeat the jobs with the wrong one.

@@ -212,6 +212,7 @@ def check_input(groups, mult, electrons=None, memddi=0, extra=""):
     runtyp = str(get_option(groups, "CONTRL", "RUNTYP", "ENERGY")).upper()
     dfttyp = str(get_option(groups, "CONTRL", "DFTTYP", "NONE")).upper()
     cctyp = str(get_option(groups, "CONTRL", "CCTYP", "NONE")).upper()
+    tddft = str(get_option(groups, "CONTRL", "TDDFT", "NONE")).upper()
     mplevl = str(get_option(groups, "CONTRL", "MPLEVL", "0"))
     dirscf = str(get_option(groups, "SCF", "DIRSCF", "")).upper()
     gbasis = get_option(groups, "BASIS", "GBASIS")
@@ -231,6 +232,19 @@ def check_input(groups, mult, electrons=None, memddi=0, extra=""):
     methods = (dfttyp != "NONE", mplevl != "0", cctyp != "NONE")
     if sum(methods) > 1:
         notes.append("Choose at most one of DFTTYP, MPLEVL and CCTYP.")
+    if tddft == "EXCITE" and scftyp not in ("RHF", "UHF"):
+        notes.append(
+            f"The GAMESS manual gives TDDFT=EXCITE for RHF and UHF only, not {scftyp}."
+        )
+    if cctyp != "NONE" and scftyp not in ("RHF", "ROHF"):
+        notes.append(
+            f"The GAMESS manual gives coupled cluster for RHF and ROHF only, not {scftyp}."
+        )
+    elif scftyp == "ROHF" and cctyp not in ("NONE", "CCSD", "CR-CCL"):
+        notes.append(
+            "The GAMESS manual gives only CCSD and CR-CCL for ROHF coupled "
+            f"cluster, not {cctyp}."
+        )
     if runtyp == "NMR" and (dfttyp != "NONE" or scftyp != "RHF"):
         notes.append("RUNTYP=NMR works only with RHF: no DFT, no open shell.")
     if runtyp == "NMR" and dirscf in (".TRUE.", ".T."):
