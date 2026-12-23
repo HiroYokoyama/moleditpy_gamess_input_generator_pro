@@ -128,6 +128,21 @@ def needs_spherical(gbasis):
     return bool(gbasis and _MODERN_BASIS.match(gbasis))
 
 
+def basis_defaults(gbasis):
+    """What $BASIS options become on a change to gbasis; one left out is kept.
+
+    NGAUSS belongs to STO, N21, N31 and N311 only. Added polarization and diffuse
+    functions are kept for the families they are normally added to.
+    """
+    name = str(gbasis or "").upper()
+    ngauss = {"STO": "3", "N21": "3", "N31": "6", "N311": "6"}.get(name, "")
+    defaults = {("BASIS", "NGAUSS"): ngauss}
+    if name not in ("N31", "N311", "DZV", "DH", "TZV", "MC"):
+        for key in ("NDFUNC", "NFFUNC", "NPFUNC", "DIFFSP", "DIFFS"):
+            defaults[("BASIS", key)] = ""
+    return defaults
+
+
 def finalize_groups(groups, charge, mult, mwords, memddi, coord):
     """Charge, multiplicity, coordinates and memory set; $CONTRL and $SYSTEM first."""
     groups = set_option(groups, "CONTRL", "ICHARG", str(charge))
