@@ -8,6 +8,14 @@ Bugs that produced wrong results without any visible error are marked
 of them looked plausible on screen, so input files written with an affected
 version are worth checking.
 
+## 1.0.5 — 2026-12-29
+
+### Fixed
+
+- MoleditPy now knows when a structure has no bond orders, only single bonds from the
+  distances: it no longer offers to optimize it with them, and its analysis takes the
+  properties from the atoms.
+
 ## 1.0.4 — 2026-12-24
 
 - A note appears for combinations that the GAMESS manual does not give: `TDDFT=EXCITE` with ROHF, coupled cluster with UHF, and ROHF coupled cluster other than CCSD and CR-CCL. A radical starts with `SCFTYP=ROHF`, so these were easy to pick. Saving stays possible.

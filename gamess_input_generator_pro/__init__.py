@@ -4,7 +4,7 @@ import os
 from .constants import DEFAULT_GROUPS, DEFAULT_TITLE
 
 PLUGIN_NAME = "GAMESS Input Generator Pro"
-PLUGIN_VERSION = "1.0.4"
+PLUGIN_VERSION = "1.0.5"
 PLUGIN_AUTHOR = "HiroYokoyama"
 PLUGIN_LICENSE = "LGPL-3.0-or-later"
 PLUGIN_DESCRIPTION = (
@@ -102,6 +102,9 @@ def run(mw, input_file=None):
 
     def _display_molecule(loaded):
         if _context is not None:
+            # Bonds from the distances alone: no 3D optimization, as for a plain XYZ
+            if mw is not None:
+                mw.is_xyz_derived = True
             _context.current_molecule = loaded
             _context.enter_3d_viewer_mode()
             _context.set_3d_features_enabled(True)
